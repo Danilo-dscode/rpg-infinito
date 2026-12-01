@@ -1,4 +1,4 @@
-# Dungeon Infinito Co-op (v0.3)
+# Dungeon Infinito Co-op (v0.4.1)
 
 RPG cooperativo para 2 jogadores: **Suporte** e **Ataque**. Vida, nível, XP e ouro são da dupla.
 
@@ -12,7 +12,7 @@ O jogo precisa de um servidor ligado. Um caminho sem pagar é o plano Free do Re
 5. Clique em "+ New" > "Web Service" e escolha o repositório.
 6. Preencha: Language `Node`; Build Command `npm install`; Start Command `npm start`; plano `Free`.
 7. Clique em "Deploy" e espere o status "Live". O endereço termina em `.onrender.com`.
-8. No celular, abra o endereço, toque em "Criar sala" e depois em "Copiar convite". Mande o link ao amigo.
+8. No celular, abra o endereço, escolha o modo, toque em "Criar sala" e depois em "Copiar convite". Mande o link ao amigo.
 
 Atenção: no plano Free o serviço dorme depois de 15 minutos sem acessos. O primeiro acesso demora um pouco e as salas abertas se perdem.
 
@@ -26,22 +26,24 @@ Para atualizar uma versão antiga, feche o servidor antes (no Render, envie os a
 ## Regras
 O tutorial completo está dentro do jogo (botão ☰ ou "Tutorial" na entrada). O diário fica no botão 📜.
 
-- Cada um escolhe uma classe: Paladino ou Curandeiro; Guerreiro ou Mago.
-- "Avançar" sobe um andar. Lojinha nos andares 5, 15, 25...; Boss e loja grande nos andares 10, 20, 30...
-- Dá para ceder um ou os dois slots. Bag com 8 lugares, usável também no intervalo entre os turnos.
-- Modo solo: você controla os dois lados.
-- Preparação, Pronto, 1º turno, Confirmar, 2º turno.
-- Baús entregam o mesmo tipo de prêmio aos dois.
+- São sempre 2 jogadores. Quem cria a sala escolhe o modo: **História** ou **Infinito**.
+- História: Monstro das Almas no andar 100 e Rei Demônio no 150. Os dois não têm livrinho e usam itens.
+- A subida é automática (botão ⏸ pausa). Lojinha nos andares 5, 15, 25...; Boss e loja grande nos andares 10, 20, 30...
+- Arraste as cartas até os slots. Toque no círculo para escolher o efeito.
+- Arrastar para o slot do parceiro faz um pedido, que ele aceita ou recusa.
+- Contra Boss, cada preparação tem 1 minuto.
+- Bag única da dupla, com 16 lugares. Uma Fumaça por turno.
+- Na loja dá para vender cartas (mínimo de 2 por jogador).
 
 ## Ajustar o balanceamento
 No começo de `game.js`: força das cartas (`CARDS`), classes, combos, inimigos, vida inicial (`START_HP`),
-crescimento dos inimigos por andar (`GROWTH`) e preços da loja (`PRICE`).
+crescimento dos inimigos por andar (`GROWTH` no Infinito, `STORY_GROWTH` na História), chefes finais (`SOUL`, `KING`) e preços da loja (`PRICE`).
 
 ## Limites desta versão
 - As salas ficam na memória: se o servidor reiniciar, as partidas se perdem.
 - Quem fecha a aba perde o lugar na sala (recarregar a página mantém).
 - Sem contas nem recorde permanente.
-- Ainda não há o confronto final contra o Rei Demônio.
+- A História não tem ponto de salvamento: se a dupla cair ou a sala se perder, recomeça do andar 0.
 
 ## Arquivos
 `game.js` regras e números · `server.js` rede · `public/index.html` tela, pixel art, animações e sons · `game.test.js` testes (`node --test`)

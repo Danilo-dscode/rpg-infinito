@@ -22,18 +22,20 @@ function newCode() {
 function broadcast(room) {
   room.touched = Date.now();
   for (const role of ROLES) {
-    const online = { sup: room.streams.sup.size > 0, atk: room.solo || room.streams.atk.size > 0 };
+    const online = { sup: room.streams.sup.size > 0, atk: room.streams.atk.size > 0 };
     const msg = `data: ${JSON.stringify({ ...room.game.view(role), online, code: room.code })}\n\n`;
     for (const res of room.streams[role]) res.write(msg);
   }
 }
 
-function makeRoom(pause, cooldown, solo) {
-  const room = { code: newCode(), solo, tokens: {}, streams: { sup: new Set(), atk: new Set() }, touched: Date.now() };
-  room.game = new Game({ pause, cooldown, solo, onChange: () => broadcast(room) });
+function makeRoom(opts, mode) {
+  const room = { code: newCode(), tokens: {}, streams: { sup: new Set(), atk: new Set() }, touched: Date.now() };
+  room.game = new Game({ ...opts, mode, onChange: () => broadcast(room), canAuto: () => ROLES.every(r => room.streams[r].size > 0) });
   rooms.set(room.code, room);
   return room;
 }
+
+function dropRoom(code) { rooms.get(code)?.game.dispose(); rooms.delete(code); }
 
 const send = (res, status, body) => {
   res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
@@ -50,7 +52,8 @@ function readBody(req) {
 
 const roleOf = (room, token) => ROLES.find(r => room.tokens[r] && room.tokens[r] === token);
 
-function createServer({ pause, cooldown } = {}) {
+function createServer({ pause, cooldown, autoDelay = 2600, bossTime = 60000, introTime } = {}) {
+  const opts = { pause, cooldown, autoDelay, bossTime, introTime };
   return http.createServer(async (req, res) => {
     try {
       const url = new URL(req.url, 'http://x');
@@ -66,7 +69,9 @@ function createServer({ pause, cooldown } = {}) {
         res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
         room.streams[role].add(res);
         const ping = setInterval(() => res.write(': ping\n\n'), 20000);
-        req.on('close', () => { clearInterval(ping); room.streams[role].delete(res); broadcast(room); });
+        req.on('close', () => { clearInterval(ping); room.streams[role].delete(res); room.game.syncBossClock(); room.game.scheduleAuto(); broadcast(room); });
+        room.game.syncBossClock();
+        room.game.scheduleAuto();
         return broadcast(room);
       }
       if (req.method === 'POST') {
@@ -75,14 +80,10 @@ function createServer({ pause, cooldown } = {}) {
         if (url.pathname === '/api/create') {
           if (!ROLES.includes(body.role)) return send(res, 400, { error: 'Escolha um lado.' });
           if (rooms.size >= MAX_ROOMS) return send(res, 503, { error: 'Servidor cheio.' });
-          const solo = body.solo === true;
-          const room = makeRoom(pause, cooldown, solo);
+          const room = makeRoom(opts, body.mode);
           const token = crypto.randomUUID();
           room.tokens[body.role] = token;
           room.game.names[body.role] = name || 'Jogador 1';
-          if (solo) { // um jogador controla os dois lados
-            for (const r of ROLES) { room.tokens[r] = token; room.game.names[r] = name || 'Aventureiro'; }
-          }
           return send(res, 200, { room: room.code, token });
         }
         if (url.pathname === '/api/join') {
@@ -100,18 +101,13 @@ function createServer({ pause, cooldown } = {}) {
           const room = rooms.get(body.room);
           const role = room && roleOf(room, body.token);
           if (!role) return send(res, 404, { error: 'Sala não encontrada.' });
-          const action = body.action;
-          const as = room.solo && action && ROLES.includes(action.as) ? action.as : role;
-          const error = room.game.act(as, action);
-          if (!error && action.type === 'leave') {
+          const error = room.game.act(role, body.action);
+          if (!error && body.action.type === 'leave') {
             // libera o lugar; a sala some quando não sobra ninguém
-            const mine = room.tokens[as];
-            for (const r of ROLES) if (room.tokens[r] === mine) {
-              delete room.tokens[r];
-              for (const s of room.streams[r]) s.end();
-              room.streams[r].clear();
-            }
-            if (room.solo || !ROLES.some(r => room.tokens[r])) rooms.delete(room.code);
+            delete room.tokens[role];
+            for (const s of room.streams[role]) s.end();
+            room.streams[role].clear();
+            if (!ROLES.some(r => room.tokens[r])) dropRoom(room.code);
             else broadcast(room);
           }
           return send(res, error ? 400 : 200, error ? { error } : { ok: true });
@@ -126,7 +122,7 @@ function createServer({ pause, cooldown } = {}) {
 
 // salas paradas há 6 horas são apagadas
 setInterval(() => {
-  for (const [code, r] of rooms) if (Date.now() - r.touched > 6 * 3600e3 && !r.streams.sup.size && !r.streams.atk.size) rooms.delete(code);
+  for (const [code, r] of rooms) if (Date.now() - r.touched > 6 * 3600e3 && !r.streams.sup.size && !r.streams.atk.size) dropRoom(code);
 }, 600e3).unref();
 
 if (require.main === module) {
