@@ -89,8 +89,10 @@ function createServer({ pause, cooldown, autoDelay = 2600, bossTime = 60000, int
         if (url.pathname === '/api/join') {
           const room = rooms.get(String(body.room || '').trim().toUpperCase());
           if (!room) return send(res, 404, { error: 'Sala não encontrada.' });
-          const role = ROLES.find(r => !room.tokens[r]);
-          if (!role) return send(res, 409, { error: 'Essa sala já tem 2 jogadores.' });
+          // lugar livre, ou retomar o lugar de quem caiu (mesmo nome e sem conexão)
+          const role = ROLES.find(r => !room.tokens[r])
+            || ROLES.find(r => name && room.game.names[r]?.toLowerCase() === name.toLowerCase() && !room.streams[r].size);
+          if (!role) return send(res, 409, { error: 'Essa sala já tem 2 jogadores. Se você já estava nela, entre com o MESMO nome de antes.' });
           const token = crypto.randomUUID();
           room.tokens[role] = token;
           room.game.names[role] = name || 'Jogador 2';
